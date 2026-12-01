@@ -1,0 +1,254 @@
+{
+  "_readme": "Scroll timeline. 'time' is where the video freezes while that section is read (seconds in the master video). Keep these when you swap in a higher-resolution export of the same video. 'tempMasks' hide text baked into the current Higgsfield render: set cropTop to 0 and heroTime to null once you have a clean, text-free video. 'journeyIndex' makes the bubbles the video draws at its index frame clickable: x/y are the bubble centre and d its diameter, as fractions of the frame width/height. Re-measure them if a new render moves the bubbles. During the index the framing eases to show the whole frame width (and the top band), so no bubble is cut off.",
+  "edit": {
+    "_readme": "How `npm run media` builds the film: the `segments` in order (a file, optionally a `from`/`to` stretch of it in seconds), each joined to the next by the matching `joins` crossfade, at `size` and `fps`. The result is saved as media-src/final-edit.mp4 with sound: upscale that file, then run `npm run media -- --final <upscaled file>`. Every other time in this file is on the final film.",
+    "segments": [
+      {
+        "file": "media-src/opening.mp4",
+        "note": "tower → index (your shot)"
+      },
+      {
+        "file": "media-src/transition-index-to-panels.mp4",
+        "note": "index → into the T → the glass panels (your shot)"
+      },
+      {
+        "file": "media-src/transition-panels-to-pedestal.mp4",
+        "note": "glass panels → one screen → the pedestal room (your shot)"
+      },
+      {
+        "file": "media-src/transition-pedestal-to-white-room.mp4",
+        "note": "pedestal room → green light streams → the white room (your shot)"
+      },
+      {
+        "file": "media-src/master.mp4",
+        "from": 9.5,
+        "to": 12.2917,
+        "note": "the master: white room → the hologram table → the dark room with the globe"
+      },
+      {
+        "file": "media-src/transition-globe-room-to-portal.mp4",
+        "note": "dark globe room → the corridor → the portal with the two people (your shot)"
+      },
+      {
+        "file": "media-src/master.mp4",
+        "from": 13.5833,
+        "note": "the master's last walk towards the portal"
+      }
+    ],
+    "joins": [
+      {
+        "type": "fade",
+        "duration": 0.3
+      },
+      {
+        "type": "fade",
+        "duration": 0.3
+      },
+      {
+        "type": "fade",
+        "duration": 0.2
+      },
+      {
+        "type": "fade",
+        "duration": 0.3
+      },
+      {
+        "type": "fade",
+        "duration": 0.3
+      },
+      {
+        "type": "fade",
+        "duration": 0.3
+      }
+    ],
+    "size": [
+      1920,
+      1080
+    ],
+    "fps": 24
+  },
+  "tempMasks": {
+    "cropTop": 0.11,
+    "heroTime": null
+  },
+  "focus": {
+    "x": 0.555,
+    "y": 0.42
+  },
+  "travelVhPerSecond": 55,
+  "minTravelVh": 60,
+  "sections": [
+    {
+      "id": "hero",
+      "label": "Intro",
+      "time": 0.0,
+      "align": "left",
+      "dim": 0.25
+    },
+    {
+      "id": "journey",
+      "label": "Journey",
+      "time": 5.65,
+      "align": "left",
+      "dim": 0.05
+    },
+    {
+      "id": "who",
+      "label": "Who we are",
+      "time": 11.2,
+      "align": "left",
+      "dim": 0.6,
+      "blur": 4
+    },
+    {
+      "id": "problems",
+      "label": "Problems we solve",
+      "time": 12.6,
+      "align": "right",
+      "dim": 0.6,
+      "blur": 4
+    },
+    {
+      "id": "serve",
+      "label": "Who we serve",
+      "time": 13.96,
+      "align": "center",
+      "dim": 0.6,
+      "blur": 4
+    },
+    {
+      "id": "build",
+      "label": "What we build",
+      "time": 17.25,
+      "align": "left",
+      "dim": 0.5,
+      "blur": 2
+    },
+    {
+      "id": "work",
+      "label": "Our work",
+      "time": 19.833,
+      "align": "left",
+      "dim": 0.5,
+      "blur": 2
+    },
+    {
+      "id": "velocity",
+      "label": "Velocity",
+      "time": 22.042,
+      "align": "center",
+      "dim": 0.15,
+      "light": true
+    },
+    {
+      "id": "process",
+      "label": "How we work",
+      "time": 24.542,
+      "align": "left",
+      "dim": 0.5
+    },
+    {
+      "id": "why",
+      "label": "Why Totem",
+      "time": 26.25,
+      "align": "right",
+      "dim": 0.5
+    },
+    {
+      "id": "funnel",
+      "label": "Two ways to start",
+      "time": 30.25,
+      "align": "center",
+      "dim": 0.45,
+      "moveIn": 1.5
+    },
+    {
+      "id": "connect",
+      "label": "Let's connect",
+      "time": 32.292,
+      "align": "left",
+      "dim": 0.4,
+      "moveIn": 0.9
+    }
+  ],
+  "journeyIndex": {
+    "time": 5.65,
+    "easeIn": [
+      4.9,
+      5.55
+    ],
+    "easeOut": [
+      5.75,
+      6.1
+    ],
+    "spots": [
+      {
+        "id": "hero",
+        "x": 0.0769,
+        "y": 0.1679,
+        "d": 0.0531
+      },
+      {
+        "id": "who",
+        "x": 0.134,
+        "y": 0.3025,
+        "d": 0.0707
+      },
+      {
+        "id": "problems",
+        "x": 0.405,
+        "y": 0.815,
+        "d": 0.066,
+        "draw": true
+      },
+      {
+        "id": "serve",
+        "x": 0.2105,
+        "y": 0.4104,
+        "d": 0.0696
+      },
+      {
+        "id": "build",
+        "x": 0.208,
+        "y": 0.5688,
+        "d": 0.0723
+      },
+      {
+        "id": "work",
+        "x": 0.3334,
+        "y": 0.6577,
+        "d": 0.0734
+      },
+      {
+        "id": "velocity",
+        "x": 0.6843,
+        "y": 0.3079,
+        "d": 0.0625
+      },
+      {
+        "id": "process",
+        "x": 0.7854,
+        "y": 0.4402,
+        "d": 0.071
+      },
+      {
+        "id": "why",
+        "x": 0.7169,
+        "y": 0.5731,
+        "d": 0.0711
+      },
+      {
+        "id": "funnel",
+        "x": 0.8444,
+        "y": 0.6627,
+        "d": 0.0653
+      },
+      {
+        "id": "connect",
+        "x": 0.8112,
+        "y": 0.8048,
+        "d": 0.0656
+      }
+    ]
+  }
+}
