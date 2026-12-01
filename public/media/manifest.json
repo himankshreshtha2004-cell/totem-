@@ -1,0 +1,15 @@
+{
+  "version": 1796151178752,
+  "width": 1920,
+  "height": 1080,
+  "fps": 24,
+  "duration": 32.416667,
+  "video": "scrub.mp4",
+  "frames": {
+    "count": 389,
+    "fps": 12,
+    "width": 720,
+    "pattern": "frames/{n}.webp",
+    "pad": 4
+  }
+}
