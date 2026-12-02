@@ -1,6 +1,6 @@
 # Totem Tech: cinematic scroll site
 
-A single-page site for Totem Tech (formerly Totem Interactive). A 15-second Higgsfield film is pinned behind the page and **scrubbed by scroll**: it moves while you scroll between chapters and freezes on a chosen frame while you read. All content is real HTML on top of the film.
+A single-page site for Totem Tech (formerly Totem Interactive). A 32-second Higgsfield film is pinned behind the page and **driven by scroll**: it plays forwards or backwards to the next chapter as you scroll, and freezes on a chosen frame while you read. All content is real HTML on top of the film.
 
 Next.js 15 (App Router, static export) · TypeScript · Tailwind CSS 4 · lucide-react · Archivo variable font (self-hosted). No animation library and no Three.js: one `requestAnimationFrame` loop drives the film, and the film provides the 3D.
 
@@ -12,7 +12,7 @@ npm run dev          # http://localhost:3000
 npm run build        # static site in out/
 ```
 
-**Git:** the repo is about 30 MB. `node_modules`, `.next`, `out` and the video sources in `media-src/` are ignored (see `media-src/README.md`); the built media in `public/media/` is committed because the site plays it (scrub.mp4 is about 19 MB at 1080p, no file is over 20 MB). If you swap in a 4K upscale, `npm run media` encodes it at a higher CRF so scrub.mp4 stays under GitHub's 50 MB warning; check its size before committing.
+**Git:** `node_modules`, `.next`, `out` and the video sources in `media-src/` are ignored (see `media-src/README.md`). The built media in `public/media/` is committed because the site plays it, and every file there is under 23 MB, so each one fits GitHub's 25 MB web upload: `npm run media` cuts the film into as many pieces as it takes. From the current 1080p film that is one forward file (about 20 MB) and one backward file (about 16 MB); from a 4K upscale it makes a 1440p desktop tier and a 1080p phone tier, each in two or more pieces per direction.
 
 Deploy: import the repo in Vercel (framework preset **Next.js**, no settings needed). `output: 'export'` makes it plain files, so any static host works too. **The host must support HTTP range requests** (Vercel, Netlify and Cloudflare do) or desktop video seeking will stall.
 
@@ -47,6 +47,8 @@ npm run media -- --final path/to/upscaled.mp4
 This skips the edit. As long as the upscale keeps the same timing (32.4 s, 24 fps), every chapter time and every bubble ring stays correct. To add or swap a shot, edit `edit.segments` / `edit.joins` and run `npm run media` again.
 
 ## How it moves (ported from the "More than one thing" portfolio)
+
+**Smoothness.** The film is never scrubbed while moving: forward moves *play* the film, backward moves play a reversed copy of it (`src/lib/reel.ts`), each at the speed the move needs, with the playback rate easing in and out. Both directions are native video playback, so there is nothing to jitter. The landing frame and the way back are always waiting ready in the films that aren't playing, and only one `<video>` is ever visible, swapped only once it holds the right frame (no flashes). Long films are cut into pieces that hand over at keyframes. Desktop gets the sharpest tier (up to 1440p from a 4K source), phones a 1080p tier. Live blur is off while the camera moves; there is no background blur at all now (the dim keeps text readable), and the grain is static. Measured in headless Chrome: phones hold 60 fps with no frame over 34 ms in both directions; desktop shows each film frame in order (one to two film frames per screen refresh at the faster chapter moves).
 
 The film is pinned behind the page and **every chapter is a fixed layer over it**. Nothing scrolls up the page.
 
@@ -136,13 +138,14 @@ Every case study and figure is from a public page, linked in the case study's "S
 
 - Real headings, landmarks and a skip link. Visible lime focus rings. The bubbles, service tabs and funnel switch work with the keyboard (arrow keys where they're tab sets). The Chapters overlay is a native `<dialog>` (Esc closes it, focus is contained). Moving to a chapter puts focus on its heading.
 - Text sits on blurred glass panels with the film dimmed per chapter, so body text keeps strong contrast whatever frame is behind it. Minimum text size is 14 px.
-- First load: about 120 kB of JS, the hero poster (preloaded) and the video's opening bytes. Phones start with 12 key frames. Media is versioned (`?v=` from the manifest), so it can be cached hard.
+- First load: about 120 kB of JS, the hero poster (preloaded) and the forward film's opening bytes, starting at the chapter you land on. The reversed film loads a second later in the background. Media is versioned (`?v=` from the manifest), so it can be cached hard.
 
 ## Project map
 
 ```
 src/config/timeline.json   chapters, freeze times, framing, temporary masks
-src/config/media.ts        media location and scrub mode
+src/config/media.ts        media location and the manifest's shape
+src/lib/reel.ts            the two-way player: forward and reversed films, pieces, hand-over
 src/config/site.ts         form endpoint / email, Velocity links
 src/content/site.ts        every word on the page
 src/lib/timeline.ts        scroll → video-time map

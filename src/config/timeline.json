@@ -97,40 +97,35 @@
       "label": "Who we are",
       "time": 11.2,
       "align": "left",
-      "dim": 0.6,
-      "blur": 4
+      "dim": 0.6
     },
     {
       "id": "problems",
       "label": "Problems we solve",
       "time": 12.6,
       "align": "right",
-      "dim": 0.6,
-      "blur": 4
+      "dim": 0.6
     },
     {
       "id": "serve",
       "label": "Who we serve",
       "time": 13.96,
       "align": "center",
-      "dim": 0.6,
-      "blur": 4
+      "dim": 0.6
     },
     {
       "id": "build",
       "label": "What we build",
       "time": 17.25,
       "align": "left",
-      "dim": 0.5,
-      "blur": 2
+      "dim": 0.5
     },
     {
       "id": "work",
       "label": "Our work",
       "time": 19.833,
       "align": "left",
-      "dim": 0.5,
-      "blur": 2
+      "dim": 0.5
     },
     {
       "id": "velocity",

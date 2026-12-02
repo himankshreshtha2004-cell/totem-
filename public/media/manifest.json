@@ -1,15 +1,46 @@
 {
-  "version": 1796151178752,
+  "version": 1796196444149,
   "width": 1920,
   "height": 1080,
   "fps": 24,
-  "duration": 32.416667,
-  "video": "scrub.mp4",
-  "frames": {
-    "count": 389,
-    "fps": 12,
-    "width": 720,
-    "pattern": "frames/{n}.webp",
-    "pad": 4
+  "duration": 32.416666666666664,
+  "frames": 778,
+  "tiers": {
+    "hd": {
+      "width": 1920,
+      "height": 1080,
+      "fwd": [
+        {
+          "src": "film-hd-f1.mp4",
+          "start": 0,
+          "end": 32.416667
+        }
+      ],
+      "rev": [
+        {
+          "src": "film-hd-r1.mp4",
+          "start": 0,
+          "end": 32.416667
+        }
+      ]
+    },
+    "sd": {
+      "width": 1920,
+      "height": 1080,
+      "fwd": [
+        {
+          "src": "film-hd-f1.mp4",
+          "start": 0,
+          "end": 32.416667
+        }
+      ],
+      "rev": [
+        {
+          "src": "film-hd-r1.mp4",
+          "start": 0,
+          "end": 32.416667
+        }
+      ]
+    }
   }
 }

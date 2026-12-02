@@ -6,9 +6,12 @@
 //    frame at a steady speed and the content follows it.
 //  • Bubble clicks go through the tunnel (src/lib/tunnel.ts) straight into their chapter.
 //  • Long panels scroll inside themselves first; the page moves on at their edge.
-// Desktop scrubs a short-GOP <video>; touch devices draw a still-frame sequence; reduced motion shows stills.
+// The film is PLAYED, never scrubbed, while moving: forward plays the film, back plays a reversed copy
+// (src/lib/reel.ts), each at the speed the move needs, so motion is native video playback in both directions.
+// Desktop gets the sharpest tier (up to 1440p), phones a 1080p tier. Reduced motion shows stills.
 import { useEffect, useRef, useState } from 'react';
-import { MEDIA, mediaUrl, type Manifest } from '@/config/media';
+import { mediaUrl, type Manifest } from '@/config/media';
+import { Reel } from '@/lib/reel';
 import { SCENES, TIMELINE, sceneTime, framingAt, buildTimeline, readAt, smooth } from '@/lib/timeline';
 import { coverRect } from '@/lib/cover';
 import { getState, setState, useStore } from '@/lib/store';
@@ -16,16 +19,15 @@ import { setDirector } from '@/lib/nav';
 import { wheelStepper, reducedMotion } from '@/lib/gesture';
 import { tunnelIn, tunnelOut } from '@/lib/tunnel';
 
-type Mode = 'video' | 'frames' | 'still';
+type Mode = 'video' | 'still';
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const FILM_RATE = 1.25; // seconds of film per second while travelling between chapters (the portfolio's 30/24)
 
-function pickMode(): Mode {
-  if (reducedMotion()) return 'still';
-  if (MEDIA.mode !== 'auto') return MEDIA.mode;
+function pickMode(): Mode { return reducedMotion() ? 'still' : 'video'; }
+/** phones and small tablets get the 1080p tier; everything else the sharpest */
+function pickTier(): 'hd' | 'sd' {
   const touch = matchMedia('(pointer: coarse)').matches;
-  const ios = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  return touch || ios ? 'frames' : 'video';
+  return touch && Math.min(screen.width, screen.height) <= 820 ? 'sd' : 'hd';
 }
 
 /** true when the gesture belongs to a box that scrolls on its own (a long panel, the form) */
@@ -40,8 +42,7 @@ function scrollBox(el: EventTarget | null) {
 const canScroll = (n: HTMLElement | null, dir: number) => !!n && (dir > 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0);
 
 export default function CinemaStage() {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const hostRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<Mode | null>(null);
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [painted, setPainted] = useState(false);
@@ -56,74 +57,37 @@ export default function CinemaStage() {
   useEffect(() => {
     if (!manifest || !mode) return;
     const m = manifest, tl = buildTimeline(), n = SCENES.length;
-    const video = videoRef.current, canvas = canvasRef.current, ctx = canvas?.getContext('2d') ?? null;
+    const host = hostRef.current;
     const layers = SCENES.map(s => document.getElementById(s.id));
     const vhPx = () => window.innerHeight / 100;
     const cleanups: (() => void)[] = [];
-    let vw = window.innerWidth, vh = window.innerHeight, lastFrameKey = '', dirty = true;
+    let vw = window.innerWidth, vh = window.innerHeight, lastFrameKey = '';
 
     /* ---------- picture ---------- */
-    const frames: (HTMLImageElement | null)[] = new Array(m.frames.count).fill(null);
-    if (mode === 'frames') {
-      const src = (i: number) => mediaUrl(m.frames.pattern.replace('{n}', String(i + 1).padStart(m.frames.pad, '0'))) + `?v=${m.version}`;
-      const order: number[] = [], seen = new Set<number>();
-      const add = (i: number) => { i = clamp(i, 0, m.frames.count - 1); if (!seen.has(i)) { seen.add(i); order.push(i); } };
-      SCENES.forEach((_, i) => add(Math.round(sceneTime(i) * m.frames.fps)));
-      for (const step of [8, 4, 2, 1]) for (let i = 0; i < m.frames.count; i += step) add(i);
-      let next = 0, inflight = 0, stopped = false;
-      const pump = () => {
-        while (!stopped && inflight < 6 && next < order.length) {
-          const i = order[next++], img = new Image(); inflight++;
-          img.decoding = 'async'; img.src = src(i);
-          img.onload = () => { frames[i] = img; inflight--; dirty = true; pump(); };
-          img.onerror = () => { inflight--; pump(); };
-        }
-      };
-      pump(); cleanups.push(() => { stopped = true; });
-    }
-    const sizeCanvas = () => {
-      if (!canvas) return;
-      const d = Math.min(window.devicePixelRatio || 1, 1.75);
-      canvas.width = Math.round(vw * d); canvas.height = Math.round(vh * d);
-      canvas.style.width = vw + 'px'; canvas.style.height = vh + 'px';
-      ctx?.setTransform(d, 0, 0, d, 0, 0); dirty = true;
-    };
-    const placeVideo = (t: number) => {
-      if (!video) return;
+    const deep = SCENES.findIndex(s => s.id === location.hash.slice(1));
+    const startT = deep > 0 ? sceneTime(deep) : sceneTime(0);
+    const reel = mode === 'video' && host
+      ? new Reel(host, m.tiers[pickTier()], m, mediaUrl, startT, () => { setPainted(true); setState({ ready: true }); })
+      : null;
+    if (reel) cleanups.push(() => reel.destroy());
+    const placeFilm = (t: number) => {
+      if (!host) return;
       const f = framingAt(t), key = `${vw}x${vh}:${f.cropTop.toFixed(4)}:${f.fx.toFixed(4)}:${f.fy.toFixed(4)}`;
       if (key === lastFrameKey) return; lastFrameKey = key;
       const r = coverRect(vw, vh, m.width, m.height, f.cropTop, f.fx, f.fy);
-      Object.assign(video.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+      Object.assign(host.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
     };
-    const drawFrame = (t: number) => {
-      if (!ctx) return;
-      const want = Math.round(t * m.frames.fps);
-      let img: HTMLImageElement | null = null;
-      for (let d = 0; d < m.frames.count && !img; d++) img = frames[want - d] || frames[want + d] || null;
-      if (!img) return;
-      const f = framingAt(t), r = coverRect(vw, vh, img.naturalWidth, img.naturalHeight, f.cropTop, f.fx, f.fy);
-      ctx.clearRect(0, 0, vw, vh); ctx.drawImage(img, r.left, r.top, r.width, r.height);
-      setPainted(true);
-    };
-    const seekVideo = (t: number) => {
-      if (!video || video.readyState < 1) return;
-      if (!video.seeking && Math.abs(video.currentTime - t) > 0.5 / m.fps) video.currentTime = Math.min(t, m.duration - 0.04);
-    };
-    let lastDrawn = -1;
-    const render = (t: number) => {
-      if (mode === 'video') { seekVideo(t); placeVideo(t); }
-      else if (mode === 'frames' && (dirty || Math.abs(t - lastDrawn) > 1e-4)) { drawFrame(t); lastDrawn = t; dirty = false; }
-    };
+    const render = (t: number) => { if (reel) { reel.seek(t); placeFilm(t); } };
 
     /* ---------- moving between chapters ---------- */
-    type Anim = { y0: number; y1: number; t0: number; t1: number; start: number; dur: number; to: number; y: number; t: number };
+    type Anim = { y0: number; y1: number; t0: number; t1: number; start: number; dur: number; to: number; y: number; t: number; rate: number; byVideo: boolean };
     let anim: Anim | null = null, tunneling = false, diving = false, setPx = -1, restY = 0;
     let shown = readAt(tl, window.scrollY / vhPx()).time;
     const visShown: number[] = SCENES.map((_, i) => (i === 0 ? 1 : 0)), vStr: string[] = SCENES.map(() => "");
-    let prevT = performance.now(), raf = 0, focusAfter = -1;
+    let prevT = performance.now(), raf = 0, focusAfter = -1, lastCue = 0, wasMoving = false;
 
     const jump = (i: number) => {
-      anim = null; restY = tl.anchors[i];
+      reel?.stop(); anim = null; restY = tl.anchors[i];
       setPx = -1; window.scrollTo(0, Math.round(restY * vhPx()));
       shown = sceneTime(i); visShown.forEach((_, k) => (visShown[k] = k === i ? 1 : 0)); render(shown);
     };
@@ -139,12 +103,19 @@ export default function CinemaStage() {
       const later = t1 >= t0 ? i : SCENES.reduce((b, _, k) => (Math.abs(sceneTime(k) - t0) < Math.abs(sceneTime(b) - t0) ? k : b), 0);
       const cap = Math.min(shot ? (i === 1 ? 4.8 : 2.6) : 2.4, SCENES[later].moveIn ?? Infinity);
       const dur = 1000 * clamp(span / FILM_RATE, Math.min(0.6, cap), cap);
-      anim = { y0, y1: tl.anchors[i], t0, t1, start: performance.now(), dur, to: i, y: y0, t: t0 };
+      const rate = span / (dur / 1000);
+      // play the film forwards, or the reversed film, at the move's speed (scrub only if that film isn't ready)
+      const dir = t1 >= t0 ? 'f' : 'r';
+      const byVideo = !!reel && span > 0.05 && reel.play(dir, t0, Math.min(16, rate * 0.5));
+      if (!byVideo) reel?.stop();
+      // the landing frame and the way back wait ready in the films that aren't playing
+      if (reel) { reel.cue('f', t1); reel.cue('r', t1); }
+      anim = { y0, y1: tl.anchors[i], t0, t1, start: performance.now(), dur, to: i, y: y0, t: t0, rate, byVideo };
       focusAfter = i;
     };
     const tunnel = async (i: number, x: number, y: number) => {
       if (reducedMotion() || tunneling) { go(i); return; }
-      tunneling = true; diving = true; anim = null;
+      tunneling = true; diving = true; reel?.stop(); anim = null;
       await tunnelIn(x, y);
       diving = false;
       jump(i);
@@ -176,15 +147,36 @@ export default function CinemaStage() {
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
       const dt = Math.min(100, now - prevT); prevT = now;
-      if (anim && setPx >= 0 && Math.abs(window.scrollY - setPx) > 3) anim = null; // the visitor grabbed the scrollbar
+      if (anim && setPx >= 0 && Math.abs(window.scrollY - setPx) > 3) { anim = null; reel?.stop(); } // the visitor grabbed the scrollbar
 
       let y: number, vis: number[], cur = -1;
+      if (anim && anim.byVideo && reel && (!reel.isPlaying || now - anim.start > anim.dur * 3)) {
+        // playback failed or stalled for too long: finish the move by scrubbing instead
+        reel.stop(); anim.byVideo = false; anim.t0 = anim.t; anim.y0 = anim.y; anim.start = now;
+        anim.dur = 1000 * clamp(Math.abs(anim.t1 - anim.t0) / FILM_RATE, 0.3, 1.2);
+      }
       if (anim) {
-        const k = clamp((now - anim.start) / anim.dur);
-        // steady film speed, eased only slightly at both ends
-        const e = 0.72 * k + 0.28 * (0.5 - 0.5 * Math.cos(Math.PI * k));
-        anim.t = anim.t0 + (anim.t1 - anim.t0) * e;
-        anim.y = anim.y0 + (anim.y1 - anim.y0) * e;
+        let k: number;
+        const ft = anim.byVideo && reel ? reel.time() : null;
+        if (anim.byVideo && reel && ft != null) {
+          // the film is the clock: it plays at the move's speed, easing in and out by its playback rate
+          const span = anim.t1 - anim.t0;
+          k = clamp((ft - anim.t0) / span);
+          const want = Math.min(16, anim.rate * (0.5 + 0.5 * smooth(clamp(Math.min(k, 1 - k) / 0.1))));
+          reel.setRate(want);
+          if (Math.abs(anim.t1 - ft) < Math.max(0.02, want * 0.05)) {
+            // arrived: stop on the chapter's frame (the forward film is already waiting there)
+            reel.stop(); k = 1;
+          }
+          anim.t = anim.t0 + span * k;
+          anim.y = anim.y0 + (anim.y1 - anim.y0) * k;
+        } else {
+          k = clamp((now - anim.start) / anim.dur);
+          // steady film speed, eased only slightly at both ends
+          const e = 0.72 * k + 0.28 * (0.5 - 0.5 * Math.cos(Math.PI * k));
+          anim.t = anim.t0 + (anim.t1 - anim.t0) * e;
+          anim.y = anim.y0 + (anim.y1 - anim.y0) * e;
+        }
         setPx = Math.round(anim.y * vhPx()); window.scrollTo(0, setPx);
         y = anim.y; shown = anim.t; cur = anim.to;
         const to = anim.to;
@@ -217,7 +209,11 @@ export default function CinemaStage() {
       });
       if (cur < 0) cur = visShown.indexOf(Math.max(...visShown));
       const atIndex = !anim && !tunneling && Math.abs(shown - TIMELINE.journeyIndex.time) < 0.08;
-      setState({ active: cur, explored: y > 2 || !!anim || tunneling, atIndex, moving: !!anim || tunneling });
+      // at rest, keep the reversed film waiting on this frame, ready for the way back
+      if (reel && !anim && !tunneling && now - lastCue > 400) { lastCue = now; reel.cue('r', shown); }
+      const mv = !!anim || tunneling;
+      if (mv !== wasMoving) { wasMoving = mv; document.documentElement.toggleAttribute('data-moving', mv); }
+      setState({ active: cur, explored: y > 2 || !!anim || tunneling, atIndex, moving: mv });
       if (focusAfter >= 0 && !anim && !tunneling) {
         const h = layers[focusAfter]?.querySelector<HTMLElement>('h1,h2');
         focusAfter = -1; h?.focus({ preventScroll: true });
@@ -273,7 +269,7 @@ export default function CinemaStage() {
       e.preventDefault(); step(dir as 1 | -1);
     };
     const onResize = () => {
-      vw = window.innerWidth; vh = window.innerHeight; sizeCanvas(); lastFrameKey = ''; dirty = true;
+      vw = window.innerWidth; vh = window.innerHeight; lastFrameKey = '';
       if (!anim) window.scrollTo(0, restY * vhPx()); // stay on the same frame
     };
     window.addEventListener('wheel', onWheel, { passive: false });
@@ -288,38 +284,29 @@ export default function CinemaStage() {
     history.scrollRestoration = 'manual';
 
     // start: a #chapter link lands straight on it, otherwise the top
-    const deep = SCENES.findIndex(s => s.id === location.hash.slice(1));
-    sizeCanvas();
     if (deep > 0) jump(deep); else { window.scrollTo(0, 0); shown = sceneTime(0); }
     render(shown);
     raf = requestAnimationFrame(tick);
-
-    let onVideoReady: (() => void) | null = null;
-    if (video && mode === 'video') {
-      onVideoReady = () => { if (Math.abs(video.currentTime - shown) < 0.15) { setPainted(true); setState({ ready: true }); } };
-      video.addEventListener('seeked', onVideoReady);
-      // #t= starts decoding at the current frame, so frame 0 never flashes
-      video.src = mediaUrl(m.video) + `?v=${m.version}#t=${shown.toFixed(2)}`;
-      video.load();
-    } else setState({ ready: true });
+    if (!reel) setState({ ready: true });
 
     return () => {
       cancelAnimationFrame(raf); setDirector(null);
       window.removeEventListener('wheel', onWheel); window.removeEventListener('touchstart', onTouchStart);
       window.removeEventListener('touchmove', onTouchMove); window.removeEventListener('touchend', onTouchEnd);
       window.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); window.removeEventListener('hashchange', onHash);
-      if (video && onVideoReady) video.removeEventListener('seeked', onVideoReady);
       cleanups.forEach(f => f());
     };
   }, [manifest, mode]);
 
   const posterId = mode === 'still' ? scene.id : 'hero';
-  const blur = mode === 'still' ? 0 : scene.blur ?? 0;
+  const moving = useStore(s => s.moving);
+  // the soft background blur is for reading; while the camera moves the film stays sharp (and cheap to draw)
+  const blur = mode === 'still' || moving ? 0 : scene.blur ?? 0;
 
   return (
     <>
       <div className="stage" aria-hidden="true">
-        <div className="stage-media" style={{ filter: blur ? `blur(${blur}px)` : undefined }}>
+        <div className="stage-media" style={{ filter: blur ? `blur(${blur}px)` : undefined, transition: blur ? undefined : 'none' }}>
           {SCENES.map(s => (
             // eslint-disable-next-line @next/next/no-img-element
             <img key={s.id} className="stage-still" src={mediaUrl(`posters/${s.id}.webp`)} alt=""
@@ -327,8 +314,7 @@ export default function CinemaStage() {
               data-on={(mode === 'still' ? s.id === posterId : !painted && s.id === scene.id) ? '' : undefined}
               loading={s.id === 'hero' ? 'eager' : 'lazy'} fetchPriority={s.id === 'hero' ? 'high' : 'low'} />
           ))}
-          {mode === 'video' && <video ref={videoRef} className="stage-video" muted playsInline preload="auto" disablePictureInPicture tabIndex={-1} />}
-          {mode === 'frames' && <canvas ref={canvasRef} className="stage-canvas" />}
+          {mode === 'video' && <div ref={hostRef} className="stage-reel" />}
         </div>
         <div className="stage-dim" style={{ opacity: scene.dim }} />
         <div className="stage-vignette" />

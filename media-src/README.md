@@ -1,7 +1,7 @@
 # media-src (video sources, not in git)
 
 The `.mp4` files here are kept out of git because they are large. The site does not need them to run or deploy:
-the built media it plays is committed in `public/media/` (scrub.mp4, frames/, posters/, manifest.json).
+the built media it plays is committed in `public/media/` (the film-*.mp4 pieces, posters/, manifest.json; every file under 23 MB).
 
 You only need these files to rebuild the film with `npm run media`. Keep them on Drive or your computer and copy
 them back here first. The edit (`src/config/timeline.json → edit.segments`) expects:
